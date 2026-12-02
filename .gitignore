@@ -1,0 +1,27 @@
+# derleme
+/build/
+build*/
+*.o
+*.moc
+moc_*.cpp
+qrc_*.cpp
+
+# IDE
+*.user
+.vscode/
+.idea/
+*.kdev4
+.cache/
+compile_commands.json
+
+# çıktı/geçici
+*.autosave
+*~
+
+# arşiv/paket çıktıları
+*.tar.gz
+*.AppImage
+
+# AppImage: indirilen araçlar ve sürüm çıktısı
+.appimage-tools/
+dist/

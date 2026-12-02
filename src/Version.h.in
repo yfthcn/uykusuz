@@ -1,0 +1,9 @@
+#pragma once
+
+// The version is defined in one place: [app] version in kunye.toml, read by
+// CMakeLists.txt. This header is generated from it; no code types a version.
+#define UYKUSUZ_VERSION  "@PROJECT_VERSION@"
+
+// Proje kimliği de tek yerden gelir (Hakkında sekmesi + güncelleme denetimi).
+#define UYKUSUZ_HOMEPAGE "@UYKUSUZ_HOMEPAGE@"
+#define UYKUSUZ_REPO     "@UYKUSUZ_REPO@"      // GitHub: sahibi/depo

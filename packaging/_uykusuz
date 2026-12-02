@@ -1,0 +1,45 @@
+#compdef uykusuz
+# zsh completion for uykusuz
+
+_uykusuz() {
+    local -a commands
+    commands=(
+        'run:Keep awake (CLI)'
+        'status:Show sleep inhibitors and GUI state'
+        'toggle:Toggle the running GUI'
+        'stop:Stop the running GUI session'
+        'start:Start via the running GUI'
+        'paths:List every file and folder uykusuz uses'
+        'install:Install this program for the current user'
+        'uninstall:Remove uykusuz and everything it created'
+        'help:Show help'
+    )
+
+    _arguments -C \
+        '(-h --help)'{-h,--help}'[show help]' \
+        '(-v --version)'{-v,--version}'[show version]' \
+        '(-f --for)'{-f,--for}'[duration (90m, 2h, 3600)]:duration:' \
+        '(-u --until)'{-u,--until}'[until time HH:MM]:time:' \
+        '(-p --pid)'{-p,--pid}'[watch PID]:pid:_pids' \
+        '(-n --name)'{-n,--name}'[watch process name]:name:_command_names -e' \
+        '(-s --screen)'{-s,--screen}'[also inhibit screen]' \
+        '(-e --end)'{-e,--end}'[end-of-timer action]:action:(suspend hibernate poweroff)' \
+        '--warn[minutes before end-action warning]:minutes:' \
+        '--battery-stop[release on battery]' \
+        '--battery-resume[pause on battery, resume on AC]' \
+        '--json[machine-readable status output]' \
+        '--lang[language]:code:(tr en hu)' \
+        '--gui[force GUI]' \
+        '--hidden[start in tray]' \
+        '(--keep-data)--yes[uninstall: do not ask, delete settings]' \
+        '(--yes)--keep-data[uninstall: do not ask, keep settings]' \
+        '--dry-run[uninstall: only list what would be removed]' \
+        '1:command:->cmds' \
+        '*::arg:->args'
+
+    case "$state" in
+        cmds) _describe 'command' commands ;;
+    esac
+}
+
+_uykusuz "$@"

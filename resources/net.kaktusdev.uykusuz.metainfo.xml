@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>net.kaktusdev.uykusuz</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Uykusuz</name>
+  <summary>Keep the computer awake with a timer, tray icon and CLI</summary>
+  <summary xml:lang="tr">PC'yi uyanık tut — zamanlayıcı, tepsi ikonu ve CLI</summary>
+  <summary xml:lang="hu">Tartsd ébren a gépet — időzítővel, tálcaikonnal és CLI-vel</summary>
+  <description>
+    <p>
+      Uykusuz prevents the system from sleeping or suspending, optionally also
+      keeping the screen on. It offers indefinite, timed and until-a-clock-time
+      modes, process-aware inhibiting (release when a given process exits), an
+      end-of-timer action (suspend, hibernate or power off), battery awareness
+      and a headless CLI for SSH sessions. Single binary, GUI and CLI together.
+    </p>
+    <p xml:lang="tr">
+      Uykusuz sistemin uyumasını/askıya alınmasını engeller; istenirse ekranı
+      da açık tutar. Süresiz, süreli ve belirli saate kadar modları, süreç
+      farkındalığı (izlenen süreç bitince bırakma), süre sonu eylemi (uyku,
+      hazırda beklet, kapat), pil farkındalığı ve SSH için başsız CLI sunar.
+      GUI ve CLI tek binary'dedir.
+    </p>
+  </description>
+  <launchable type="desktop-id">uykusuz.desktop</launchable>
+  <url type="homepage">https://kaktusdev.net</url>
+  <developer id="net.kaktusdev">
+    <name>kaktusdev</name>
+  </developer>
+  <content_rating type="oars-1.1"/>
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <releases>
+    <release version="2.1.1" date="2026-12-02">
+      <description><p>Security fixes. Without XDG_RUNTIME_DIR the IPC socket no
+      longer falls back to /tmp: only a private /run/user/UID is used,
+      otherwise IPC is off. Commands connect only to the user's own socket.
+      Terminal output also drops C1 and bidi control characters. The AppImage
+      ships every licence text its bundled copyright files reference.</p></description>
+    </release>
+    <release version="2.1.0" date="2026-12-02">
+      <description><p>Ships as a single-file x86_64 AppImage (glibc 2.43 or
+      newer; Qt is bundled under the LGPLv3). New commands: install, uninstall
+      (also a button in Settings) and paths. Settings now live in config.toml
+      and state.toml; the 2.0 settings file is deleted on first start, not
+      migrated. The battery percentage threshold is back, and so is pausing on
+      battery with automatic resume on AC: the Paused state, the
+      --battery-resume option and the paused field of status --json. Autostart
+      launches the installed program and therefore requires running install
+      first.</p></description>
+    </release>
+    <release version="2.0.0" date="2026-12-01">
+      <description><p>A leaner app. Closing the lid is no longer blocked: the lid
+      follows the system setting (wrap with systemd-inhibit to stay awake
+      with the lid closed). Removed: battery pause and resume on AC, the battery
+      percentage threshold, the language download window and external language
+      folders (Hungarian is now built in), and the desktop settings buttons.
+      A failed start no longer leaks a screen inhibitor; the System tab no
+      longer shows "logind unavailable" before the first read; the
+      end-warning cancel label survives a language change; the autostart entry
+      is written atomically.</p></description>
+    </release>
+    <release version="1.6.3" date="2026-10-10">
+      <description><p>A terminal Ctrl+C reaches a wrapped command exactly once
+      again (signals sent with kill are still forwarded); a notification queued
+      behind a failed one now falls back to the tray instead of being lost.</p></description>
+    </release>
+    <release version="1.6.2" date="2026-10-10">
+      <description><p>Verified on Qt 6.4: async D-Bus callbacks now fire without a
+      system bus; SIGINT sent to uykusuz is forwarded to the wrapped command;
+      notifications no longer stack or escape closing; CLI output order is stable
+      when piped.</p></description>
+    </release>
+    <release version="1.6.1" date="2026-10-10">
+      <description><p>Wrapped commands survive signals and report 128+n,
+      shared battery pause/resume logic with tests, non-blocking startup,
+      no idle wakeups in the CLI, process watch survives package upgrades.</p></description>
+    </release>
+    <release version="1.6.0" date="2026-10-10">
+      <description><p>Desktop independence (Plasma 6 / GNOME), language packs
+      from the repository, notifications without a tray, visible and
+      cancellable battery pause.</p></description>
+    </release>
+    <release version="1.5.3" date="2026-08-25">
+      <description><p>Readability fix: derived secondary colors guarantee
+      contrast in both light and dark themes; live palette-change aware.</p></description>
+    </release>
+    <release version="1.5.2" date="2026-08-25">
+      <description><p>Redesigned About tab with centered identity block and
+      version badge.</p></description>
+    </release>
+    <release version="1.5.1" date="2026-08-25">
+      <description>
+        <p>Correctness fixes from an independent code review: monotonic
+        durations for --for, strict PID identity, battery/wrapped-command
+        lifecycle, initial battery state, exit-code contract; IPC framing
+        and D-Bus hardening.</p>
+      </description>
+    </release>
+    <release version="1.5.0" date="2026-08-24">
+      <description>
+        <p>About tab with project links, in-header version badge, and an
+        opt-in update check against GitHub releases (notification only,
+        no self-update).</p>
+      </description>
+    </release>
+    <release version="1.4.0" date="2026-08-24">
+      <description>
+        <p>Cancellable warning before destructive end-of-timer actions,
+        battery pause-and-resume with wall-clock deadlines, JSON status
+        output, man page and shell completions.</p>
+      </description>
+    </release>
+    <release version="1.3.0" date="2026-08-24">
+      <description>
+        <p>CLI subcommand parsing hardened, full CLI localization (tr/en/hu),
+        battery UI availability fix, AppStream metadata, Qt 6.4–6.11
+        compatibility restored.</p>
+      </description>
+    </release>
+    <release version="1.2.0" date="2026-08-01"/>
+  </releases>
+</component>

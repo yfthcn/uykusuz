@@ -1,0 +1,274 @@
+.TH UYKUSUZ 1 "December 2026" "uykusuz @PROJECT_VERSION@" "User Commands"
+.SH NAME
+uykusuz \- keep the computer awake (GUI + CLI)
+.SH SYNOPSIS
+.B uykusuz
+.br
+.B uykusuz run
+[\fIOPTIONS\fR] [\fB\-\-\fR \fICOMMAND\fR [\fIARGS\fR...]]
+.br
+.B uykusuz status
+[\fB\-\-json\fR]
+.br
+.B uykusuz
+{\fBtoggle\fR|\fBstop\fR|\fBstart\fR|\fBpaths\fR|\fBinstall\fR|\fBhelp\fR}
+.br
+.B uykusuz uninstall
+[\fB\-\-yes\fR|\fB\-\-keep\-data\fR] [\fB\-\-dry\-run\fR]
+.SH DESCRIPTION
+.B uykusuz
+prevents the system from sleeping or suspending via systemd\-logind,
+optionally also keeping the screen on (via org.freedesktop.ScreenSaver, with
+the XDG desktop portal as the fallback when ScreenSaver is unavailable).
+Run without
+arguments it opens a GUI with a tray icon; the
+.B run
+subcommand provides the same engine headless, suitable for SSH sessions and
+scripts. GUI and CLI live in one binary and one process model: a running GUI
+can be controlled from the shell with
+.BR toggle / stop / start .
+.PP
+Closing the lid is not blocked: the desktop's or logind's lid setting
+.RB ( HandleLidSwitch )
+applies. To stay awake with the lid closed, run uykusuz under an extra lid
+inhibitor:
+.B \%systemd\-inhibit \%\-\-what=handle\-lid\-switch uykusuz run ...
+.SH COMMANDS
+.TP
+.B run
+Keep the machine awake until stopped (Ctrl+C), until a timer expires, until a
+watched process exits, or until a wrapped \fICOMMAND\fR finishes.
+.TP
+.B status
+Print the processes currently blocking sleep or idle (live, from
+systemd\-logind; identical on every desktop) and the state of a running
+uykusuz GUI: active, paused (waiting for AC to resume) or idle.
+.TP
+.B toggle, stop, start
+Control an already\-running GUI instance (bind these to hotkeys).
+.TP
+.B paths
+List every file and folder uykusuz creates (see
+.BR FILES ),
+who creates it and whether it exists now.
+.TP
+.B install
+Install the running program for the current user: copy it (the AppImage file
+when started from one) to
+.IR ~/.local/bin/uykusuz ,
+and write the menu entry, icon, AppStream metainfo, this man page, the bash
+and zsh completions and the K\(:unye record under
+.I ~/.local/share
+(see
+.BR FILES ).
+The content comes from inside the binary. Running it again updates
+everything; started from the installed copy it does not copy itself. Desktop
+caches are refreshed when their tools are present.
+.TP
+.B uninstall
+Stop a running GUI (bounded wait of 3 seconds), remove every file listed by
+.BR paths ,
+ask whether to delete the settings as well (Enter means yes), then check
+again and report anything left. Folders are removed only when empty, and
+files that are not uykusuz's are never touched. Exits non\-zero if anything
+remains. The same is available in the GUI under Settings \(-> Uninstall.
+.TP
+.B help
+Localized usage summary
+.RB ( \-\-lang
+selects the language).
+.SH OPTIONS (run)
+.TP
+.BR \-f ", " \-\-for " \fIDURATION\fR"
+Stay awake for a duration: \fB90m\fR, \fB2h\fR, \fB3600\fR (seconds when
+unitless). Maximum 30 days; zero is rejected. Counted as \fIelapsed\fR
+(monotonic) time: manual or NTP clock changes do not shorten or extend it.
+.TP
+.BR \-u ", " \-\-until " \fIHH:MM\fR"
+Stay awake until the given wall\-clock time (tomorrow if already past).
+Single\-digit hours are accepted. Tracks the \fIwall clock\fR: if the system
+time changes, the session still ends at the named time.
+.TP
+.BR \-p ", " \-\-pid " \fIPID\fR"
+Stay awake until the process dies. PID identity is pinned by start time, so
+PID reuse cannot extend the session.
+.TP
+.BR \-n ", " \-\-name " \fINAME\fR"
+Stay awake while a process with this name (comm or executable basename) runs.
+.TP
+.BR \-s ", " \-\-screen
+Also inhibit screen dimming and locking.
+.TP
+.BR \-e ", " \-\-end " \fIACTION\fR"
+When the timer expires: \fBsuspend\fR, \fBhibernate\fR or \fBpoweroff\fR.
+.TP
+.BR \-\-warn " \fIMINUTES\fR"
+Print a warning \fIMINUTES\fR minutes before a destructive end action
+(default 2, 0 disables). In the GUI this shows a cancellable notification.
+.TP
+.B \-\-battery\-stop
+Release the inhibitor when the machine switches to battery. Best\-effort:
+without UPower a warning is printed and the option has no effect.
+.TP
+.B \-\-battery\-resume
+Pause on battery and resume automatically when AC returns (debounced 5 s).
+The deadline stays fixed in wall\-clock time; if it passes while paused, the
+session ends \fBwithout\fR executing the end action. Best\-effort without
+UPower, like
+.BR \-\-battery\-stop .
+.TP
+.BR \-\-lang " \fICODE\fR"
+Output language: \fBtr\fR, \fBen\fR or \fBhu\fR (all built in).
+For any other code a warning is printed and English is used.
+Without this option the language chosen in the GUI
+.RB ( lang " in " config.toml )
+is used, or the system language if none was chosen.
+.TP
+.B \-\-json
+With
+.BR status :
+machine\-readable output with stable English keys:
+.BR logind ,
+.B inhibitors
+(objects with
+.BR who ", " what ", " why ", " mode ", " uid ", " pid )
+and
+.B uykusuz
+.RB ( gui_running ", " active ", " paused ", " remaining_secs ).
+.TP
+.B \-\- \fICOMMAND\fR [\fIARGS\fR...]
+Run \fICOMMAND\fR and stay awake until it exits; uykusuz's exit code is the
+command's exit code (128+\fIn\fR if it was killed by signal \fIn\fR).
+Battery options release only the inhibitor \(em the wrapped command keeps
+running and uykusuz keeps waiting for it. The first SIGTERM or SIGINT sent to
+uykusuz by another process (\fBkill\fR(1)) is forwarded unchanged to the
+command; a terminal Ctrl+C is not forwarded, since the kernel already
+delivers it to the command. Either way uykusuz waits for the command to exit;
+a second signal kills the command (SIGKILL, exit 137).
+.SH OPTIONS (uninstall)
+.TP
+.B \-\-yes
+Do not ask; delete the settings too.
+.TP
+.B \-\-keep\-data
+Do not ask; keep
+.I config.toml
+and
+.IR state.toml .
+.TP
+.B \-\-dry\-run
+Only list what would be removed or kept; change nothing.
+.SH NETWORK
+The CLI never accesses the network. The GUI does so only on explicit request:
+the update check (button, or the opt\-in startup check).
+.SH IPC
+The single\-instance socket is protected by filesystem permissions only:
+any process running as the same user may send
+.BR toggle / stop / start .
+Same\-UID processes are the trust boundary, as is conventional for desktop
+IPC.
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+Runtime failure: inhibitor could not be acquired, a
+destructive end action (suspend, hibernate, power off) failed, or no running
+GUI window (or IPC off, see FILES) for
+.BR toggle / stop / start .
+.TP
+.B 2
+Usage error: unknown command or option, missing option value, invalid
+duration/time/action, unexpected positional argument, watched PID/name not
+running.
+.TP
+.B 127
+The wrapped command could not be started.
+.TP
+.I other
+When wrapping a command, the wrapped command's own exit code, or 128+\fIn\fR
+if it was killed by signal \fIn\fR.
+.SH FILES
+.TP
+.I ~/.local/bin/uykusuz
+The installed program
+.RB ( install ).
+.TP
+.I ~/.local/share/applications/uykusuz.desktop
+.PD 0
+.TP
+.I ~/.local/share/icons/hicolor/scalable/apps/uykusuz.svg
+.TP
+.I ~/.local/share/metainfo/net.kaktusdev.uykusuz.metainfo.xml
+.TP
+.I ~/.local/share/man/man1/uykusuz.1
+.TP
+.I ~/.local/share/bash\-completion/completions/uykusuz
+.TP
+.I ~/.local/share/zsh/site\-functions/_uykusuz
+.TP
+.I ~/.local/share/kunye/uykusuz.toml
+.PD
+Written by
+.B install
+(under
+.B $XDG_DATA_HOME
+if set). For zsh, add
+.I ~/.local/share/zsh/site\-functions
+to
+.BR fpath .
+.TP
+.I $XDG_RUNTIME_DIR/uykusuz.sock
+Single\-instance IPC socket (user\-only permissions). Without
+.B XDG_RUNTIME_DIR
+it is
+.I /run/user/UID/uykusuz.sock
+if that folder belongs to the user and has mode 0700; otherwise IPC is off:
+the GUI says so on start,
+.BR toggle ,
+.B stop
+and
+.B start
+exit with 1, and a second start opens a second window. Commands connect
+only to a socket file of the user at that path, never through a symlink.
+.TP
+.I ~/.config/autostart/uykusuz.desktop
+Autostart entry, written when "Start on login" is enabled in the GUI.
+It starts the installed program,
+.IR ~/.local/bin/uykusuz ,
+see
+.B install
+(under
+.B $XDG_CONFIG_HOME
+if set).
+.TP
+.I ~/.config/kaktusdev/uykusuz/config.toml
+Preferences: \fBlang\fR (language code) and \fBupdate.check\fR
+(\fB"off"\fR or \fB"auto"\fR, default \fB"off"\fR). Created only when a
+setting is changed in the GUI; owner\-only (0600). A file with a syntax error
+is reported and never overwritten. Unknown keys are reported and kept.
+(Under
+.B $XDG_CONFIG_HOME
+if set.)
+.TP
+.I ~/.local/state/kaktusdev/uykusuz/state.toml
+Last\-used values of the main window, written when the GUI quits
+(owner\-only; under
+.B $XDG_STATE_HOME
+if set).
+.TP
+.I ~/.config/kaktusdev/Uykusuz.conf
+Settings file of version 2.0 and older. Deleted on the first start of the
+GUI; its values are not carried over.
+.SH EXAMPLES
+.nf
+uykusuz run --for 2h
+uykusuz run --until 08:30 --end suspend --warn 5
+uykusuz run --name rsync
+uykusuz run --battery-resume -- ./long-job.sh
+uykusuz status --json | jq .uykusuz.paused
+.fi
+.SH SEE ALSO
+.BR systemd\-inhibit (1),
+.BR systemd\-logind.service (8)

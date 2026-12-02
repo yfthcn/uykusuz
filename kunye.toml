@@ -1,0 +1,44 @@
+# Künye 1.1. The only place the version is written: CMake reads it at
+# configure time (CMakeLists.txt), and from there --version, About, the man
+# page and the release file names follow.
+
+[app]
+name = "uykusuz"
+display-name = "Uykusuz"
+vendor = "kaktusdev"
+version = "2.1.1"
+description = "Keeps a Linux PC awake indefinitely, for a while, until a set time or while a process runs, from a tray app or the command line."
+description-tr = "Linux bilgisayarı süresiz, bir süre, belirli bir saate kadar ya da bir süreç çalıştıkça uyanık tutar; tepsi uygulamasından ya da komut satırından."
+kind = "gui"
+license = "MIT"
+repository = "https://github.com/yfthcn/uykusuz"
+homepage = "https://kaktusdev.net"
+languages = ["tr", "en", "hu"]
+
+[build]
+# Builds and tests on this machine with the distro Qt (no container), writes the AppImage + SHA256SUMS.
+command = "tools/build-appimage.sh"
+artifacts = "dist/"
+
+[run]
+command = "uykusuz"
+
+[install]
+# Same list as src/PathRegistry.cpp. config/state hold config.toml and state.toml.
+bin = "~/.local/bin/uykusuz"
+config = "~/.config/kaktusdev/uykusuz/"
+state = "~/.local/state/kaktusdev/uykusuz/"
+extra = [
+  "~/.local/share/applications/uykusuz.desktop",
+  "~/.local/share/icons/hicolor/scalable/apps/uykusuz.svg",
+  "~/.local/share/metainfo/net.kaktusdev.uykusuz.metainfo.xml",
+  "~/.local/share/man/man1/uykusuz.1",
+  "~/.local/share/bash-completion/completions/uykusuz",
+  "~/.local/share/zsh/site-functions/_uykusuz",
+  "~/.config/autostart/uykusuz.desktop",
+  # Settings file of 2.0 and older; deleted on the first start of 2.1.
+  "~/.config/kaktusdev/Uykusuz.conf",
+  # Single-instance socket while the GUI runs.
+  "$XDG_RUNTIME_DIR/uykusuz.sock",
+]
+uninstall = "uykusuz uninstall"
