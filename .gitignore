@@ -1,0 +1,53 @@
+# derleme
+/build/
+build*/
+*.o
+*.moc
+moc_*.cpp
+qrc_*.cpp
+
+# IDE
+*.user
+.vscode/
+.idea/
+*.kdev4
+.cache/
+compile_commands.json
+
+# çıktı/geçici
+*.autosave
+*~
+
+# arşiv/paket çıktıları
+*.tar.gz
+*.AppImage
+
+# AppImage: indirilen araçlar ve sürüm çıktısı
+.appimage-tools/
+dist/
+
+# secrets and keys
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.gpg
+*.kdbx
+id_*
+credentials*
+secrets*
+
+# personal and machine files
+/CLAUDE.md
+/CLAUDE.local.md
+/.claude/
+*.local
+*.log
+core
+core.*
+*.core
+.directory
+.DS_Store
+.Trash-*/
+*.swp

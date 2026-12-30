@@ -1,0 +1,14 @@
+<!DOCTYPE RCC>
+<!-- Files `uykusuz install` writes, embedded in the binary. Configured by
+     CMake: the man page is generated in the build folder. -->
+<RCC version="1.0">
+  <qresource prefix="/install">
+    <file alias="uykusuz.desktop">@CMAKE_CURRENT_SOURCE_DIR@/uykusuz.desktop</file>
+    <file alias="uykusuz.svg">@CMAKE_CURRENT_SOURCE_DIR@/resources/uykusuz.svg</file>
+    <file alias="net.kaktusdev.uykusuz.metainfo.xml">@CMAKE_CURRENT_SOURCE_DIR@/resources/net.kaktusdev.uykusuz.metainfo.xml</file>
+    <file alias="uykusuz.1">@CMAKE_CURRENT_BINARY_DIR@/uykusuz.1</file>
+    <file alias="uykusuz.bash-completion">@CMAKE_CURRENT_SOURCE_DIR@/packaging/uykusuz.bash-completion</file>
+    <file alias="_uykusuz">@CMAKE_CURRENT_SOURCE_DIR@/packaging/_uykusuz</file>
+    <file alias="kunye.toml">@CMAKE_CURRENT_SOURCE_DIR@/kunye.toml</file>
+  </qresource>
+</RCC>

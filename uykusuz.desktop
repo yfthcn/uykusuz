@@ -1,0 +1,27 @@
+[Desktop Entry]
+Type=Application
+Name=Uykusuz
+GenericName=Keep Awake
+GenericName[tr]=Uyanık Tutucu
+GenericName[hu]=Ébren tartó
+Comment=Keep the computer awake with a timer, tray icon and CLI
+Comment[tr]=PC'yi uyanık tut — zamanlayıcı, tepsi ikonu ve CLI
+Comment[hu]=Tartsd ébren a gépet — időzítővel, tálcaikonnal és CLI-vel
+Exec=uykusuz
+TryExec=uykusuz
+Icon=uykusuz
+Terminal=false
+Categories=Utility;
+Keywords=awake;caffeine;inhibit;sleep;suspend;screensaver;
+Keywords[tr]=uyanık;uyku;engelle;kafein;ekran koruyucu;
+Keywords[hu]=ébren;alvás;gátlás;koffein;képernyővédő;
+StartupNotify=true
+SingleMainWindow=true
+X-GNOME-UsesNotifications=true
+Actions=Tray;
+
+[Desktop Action Tray]
+Name=Start in tray
+Name[tr]=Tepside başlat
+Name[hu]=Indítás a tálcán
+Exec=uykusuz --hidden

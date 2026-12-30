@@ -1,0 +1,85 @@
+name: "Bug report"
+description: "Something does not work as it should"
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "**This page is public.** Remove user names, file paths, host names and anything else personal before you submit.\nReport security problems [privately](https://github.com/yfthcn/uykusuz/security/advisories/new)."
+  - type: textarea
+    id: what
+    attributes:
+      label: "What happened?"
+      description: "What did you do, what did you expect, and what happened instead?"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to reproduce"
+      placeholder: "1. Open Uykusuz\n2. ..."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Uykusuz version"
+      description: "The About tab, or `uykusuz --version`"
+      placeholder: "2.3.0"
+    validations:
+      required: true
+  - type: input
+    id: distribution
+    attributes:
+      label: "Linux distribution and version"
+      placeholder: "Kubuntu 26.04"
+    validations:
+      required: true
+  - type: dropdown
+    id: desktop
+    attributes:
+      label: "Desktop"
+      options:
+        - "KDE Plasma"
+        - "GNOME"
+        - "XFCE"
+        - "Cinnamon"
+        - "Other"
+    validations:
+      required: true
+  - type: dropdown
+    id: session
+    attributes:
+      label: "Session type"
+      options:
+        - "Wayland"
+        - "X11"
+        - "Not sure"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: "How did you install it?"
+      options:
+        - "AppImage from the releases page"
+        - "Built from source"
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: "Extra output (optional)"
+      description: "`uykusuz status` or an error message. It names programs running on your computer: check it first."
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: "Before you submit"
+      options:
+        - label: "I use the latest release."
+          required: true
+        - label: "I removed personal data from this report."
+          required: true

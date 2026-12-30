@@ -1,0 +1,85 @@
+name: "Hata bildirimi (Türkçe)"
+description: "Bir şey olması gerektiği gibi çalışmıyor"
+title: "[Hata] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "**Bu sayfayı herkes görür.** Göndermeden önce kullanıcı adını, dosya yollarını, bilgisayar adını ve öteki kişisel bilgileri sil.\nGüvenlik sorunlarını [gizli olarak](https://github.com/yfthcn/uykusuz/security/advisories/new) bildir."
+  - type: textarea
+    id: what
+    attributes:
+      label: "Ne oldu?"
+      description: "Ne yaptın, ne bekliyordun, onun yerine ne oldu?"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Hatayı yeniden oluşturma adımları"
+      placeholder: "1. Uykusuz'u aç\n2. ..."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Uykusuz sürümü"
+      description: "Hakkında sekmesi ya da `uykusuz --version`"
+      placeholder: "2.3.0"
+    validations:
+      required: true
+  - type: input
+    id: distribution
+    attributes:
+      label: "Linux dağıtımı ve sürümü"
+      placeholder: "Kubuntu 26.04"
+    validations:
+      required: true
+  - type: dropdown
+    id: desktop
+    attributes:
+      label: "Masaüstü"
+      options:
+        - "KDE Plasma"
+        - "GNOME"
+        - "XFCE"
+        - "Cinnamon"
+        - "Diğer"
+    validations:
+      required: true
+  - type: dropdown
+    id: session
+    attributes:
+      label: "Oturum türü"
+      options:
+        - "Wayland"
+        - "X11"
+        - "Bilmiyorum"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: "Nasıl kurdun?"
+      options:
+        - "Sürüm sayfasındaki AppImage"
+        - "Kaynak koddan derledim"
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: "Ek çıktı (isteğe bağlı)"
+      description: "`uykusuz status` ya da hata iletisi. Bilgisayarında çalışan programların adını içerir, önce gözden geçir."
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: "Göndermeden önce"
+      options:
+        - label: "Son sürümü kullanıyorum."
+          required: true
+        - label: "Bu bildirimden kişisel bilgileri sildim."
+          required: true

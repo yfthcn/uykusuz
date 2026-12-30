@@ -1,0 +1,12 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+  <qresource prefix="/icons">
+    <file alias="eye-open.svg">eye-open.svg</file>
+    <file alias="eye-closed.svg">eye-closed.svg</file>
+  </qresource>
+  <qresource prefix="/lang">
+    <file alias="tr.json">lang/tr.json</file>
+    <file alias="en.json">lang/en.json</file>
+    <file alias="hu.json">lang/hu.json</file>
+  </qresource>
+</RCC>
