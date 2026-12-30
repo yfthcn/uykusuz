@@ -11,8 +11,11 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDBusConnection>
+#include <QDBusContext>
+#include <QDBusError>
 #include <QDBusUnixFileDescriptor>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QMenu>
 #include <QMessageBox>
@@ -20,6 +23,7 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QScopeGuard>
 #include <QSpinBox>
 #include <QSystemTrayIcon>
 #include <QTemporaryDir>
@@ -27,6 +31,7 @@
 #include <QTimer>
 
 #include <fcntl.h>
+#include <stdlib.h>
 #include <unistd.h>
 
 #include "MainWindow.h"
@@ -35,7 +40,7 @@
 
 // ---- fake services (they live in their own thread: the app blocks on them) --
 
-class FakeLogind : public QObject {
+class FakeLogind : public QObject, protected QDBusContext {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "org.freedesktop.login1.Manager")
 public slots:
@@ -46,6 +51,24 @@ public slots:
         ::close(fd);
         return out;
     }
+    // End actions are only written down: this bus is private.
+    void Suspend(bool) { note(QStringLiteral("suspend")); }
+    void Hibernate(bool) { note(QStringLiteral("hibernate")); }
+    void PowerOff(bool) { note(QStringLiteral("poweroff")); }
+public:
+    QStringList actions() { const QMutexLocker l(&m_lock); return m_actions; }
+    void clear() { const QMutexLocker l(&m_lock); m_actions.clear(); m_refuse = false; }
+    void refuse() { const QMutexLocker l(&m_lock); m_refuse = true; }
+private:
+    void note(const QString &a) {
+        const QMutexLocker l(&m_lock);
+        m_actions << a;
+        if (m_refuse)
+            sendErrorReply(QDBusError::AccessDenied, QStringLiteral("refused"));
+    }
+    QMutex m_lock;
+    QStringList m_actions;
+    bool m_refuse = false;
 signals:
     void PrepareForSleep(bool start);
 };
@@ -128,11 +151,36 @@ class TestOnPrivateBus : public QObject {
         return QFile::exists(PathRegistry::path(PathRegistry::Kind::StateFile));
     }
 
+    static void startCli(QProcess &p, const QList<QByteArray> &args) {
+        QStringList all{ QStringLiteral("--lang"), QStringLiteral("en"), QStringLiteral("run") };
+        for (const QByteArray &a : args)
+            all << QString::fromUtf8(a);
+        p.start(QStringLiteral(UYKUSUZ_BINARY), all);
+    }
+    // The exit code; -1 if it is still running after nine seconds.
+    static int finishCli(QProcess &p) {
+        QElapsedTimer t;
+        t.start();
+        while (p.state() != QProcess::NotRunning && t.elapsed() < 9000)
+            QTest::qWait(50);
+        if (p.state() == QProcess::NotRunning)
+            return p.exitCode();
+        p.kill();
+        p.waitForFinished();
+        return -1;
+    }
+    static int runCli(const QList<QByteArray> &args) {
+        QProcess p;
+        startCli(p, args);
+        return finishCli(p);
+    }
+
 private slots:
     void init() {
         Translator::instance().setLanguage(QStringLiteral("en"));
         QFile::remove(PathRegistry::path(PathRegistry::Kind::StateFile));
         g_notes->clear();
+        g_logind->clear();
     }
     void cleanup() {
         fakes().unregisterService(QLatin1String(kUPower));
@@ -317,6 +365,115 @@ private slots:
         QVERIFY2(err.contains("switched to battery"), err.constData());
         QVERIFY2(ended, "released, but the process never ended");
         QCOMPARE(p.exitCode(), 0);
+    }
+
+    // The end action also runs when the command or the process ends.
+    void endActionRunsAfterTheCommand() {
+        QCOMPARE(runCli({ "--end", "suspend", "--warn", "0", "--", "sh", "-c", "exit 7" }), 7);
+        QCOMPARE(g_logind->actions(), QStringList{ QStringLiteral("suspend") });
+    }
+    void endActionRunsAfterTheWatchedProcess() {
+        QProcess job;
+        job.start(QStringLiteral("sleep"), { QStringLiteral("1") });
+        QVERIFY(job.waitForStarted());
+        const QByteArray pid = QByteArray::number(job.processId());
+        QTimer::singleShot(1500, &job, [&job]{ job.waitForFinished(); });   // reap it
+        QCOMPARE(runCli({ "--end", "poweroff", "--warn", "0", "--pid", pid }), 0);
+        QCOMPARE(g_logind->actions(), QStringList{ QStringLiteral("poweroff") });
+    }
+    // The time limit must not power off under a running command.
+    void endActionWaitsForTheCommand() {
+        QProcess p;
+        startCli(p, { "--for", "1", "--end", "poweroff", "--warn", "0", "--", "sleep", "3" });
+        QTest::qWait(2200);
+        QCOMPARE(g_logind->actions(), QStringList());
+        QCOMPARE(finishCli(p), 0);
+        QCOMPARE(g_logind->actions(), QStringList{ QStringLiteral("poweroff") });
+    }
+    // Interrupted by the user: no end action.
+    void interruptedCommandSkipsTheEndAction() {
+        QProcess p;
+        startCli(p, { "--end", "poweroff", "--warn", "0", "--", "sleep", "20" });
+        QTest::qWait(700);
+        p.terminate();
+        QCOMPARE(finishCli(p), 143);
+        QCOMPARE(g_logind->actions(), QStringList());
+    }
+    // The countdown after the command can be cancelled.
+    void countdownAfterTheCommandCanBeCancelled() {
+        QProcess p;
+        startCli(p, { "--end", "poweroff", "--warn", "1", "--", "true" });
+        QTest::qWait(1200);
+        QCOMPARE(p.state(), QProcess::Running);
+        p.terminate();
+        QCOMPARE(finishCli(p), 0);
+        QVERIFY(p.readAllStandardError().contains("Ctrl+C"));
+        QCOMPARE(g_logind->actions(), QStringList());
+    }
+    // Ends shortly before its time limit: warned about like any other.
+    void commandEndingNearItsLimitIsCountedDown() {
+        QProcess p;
+        startCli(p, { "--for", "30", "--end", "poweroff", "--warn", "1", "--", "true" });
+        QTest::qWait(1200);
+        p.terminate();
+        QCOMPARE(finishCli(p), 0);
+        const QByteArray err = p.readAllStandardError();
+        QVERIFY2(err.contains("Ctrl+C"), err.constData());
+        QCOMPARE(g_logind->actions(), QStringList());
+    }
+    void endActionRunsAfterABatteryRelease_data() {
+        QTest::addColumn<QList<QByteArray>>("options");
+        QTest::newRow("released") << QList<QByteArray>{ "--battery-stop" };
+        QTest::newRow("paused") << QList<QByteArray>{ "--battery-resume" };
+        QTest::newRow("expired") << QList<QByteArray>{ "--battery-resume", "--for", "1" };
+    }
+    void endActionRunsAfterABatteryRelease() {
+        QVERIFY(fakes().registerService(QLatin1String(kUPower)));
+        QFETCH(const QList<QByteArray>, options);
+        // "expired" has to outlast the five second check.
+        const QByteArray secs = options.size() > 1 ? "6" : "1";
+        QCOMPARE(runCli(options + QList<QByteArray>{ "--end", "poweroff", "--warn", "0",
+                                                     "--", "sleep", secs }), 0);
+        QCOMPARE(g_logind->actions(), QStringList{ QStringLiteral("poweroff") });
+    }
+    // Ctrl+C in a terminal: the kernel sends it to uykusuz and the command.
+    void terminalInterruptSkipsTheEndAction() {
+        const int terminal = ::posix_openpt(O_RDWR | O_NOCTTY | O_CLOEXEC);
+        QVERIFY(terminal >= 0 && ::grantpt(terminal) == 0 && ::unlockpt(terminal) == 0);
+        const auto closer = qScopeGuard([terminal]{ ::close(terminal); });
+        const QByteArray name = ::ptsname(terminal);
+        QProcess p;
+        p.setChildProcessModifier([name]{
+            ::setsid();
+            [[maybe_unused]] const int tty = ::open(name.constData(), O_RDWR);
+        });
+        startCli(p, { "--end", "poweroff", "--warn", "0", "--", "sleep", "20" });
+        QTest::qWait(1000);
+        QCOMPARE(::write(terminal, "\x03", 1), ssize_t(1));
+        QCOMPARE(finishCli(p), 130);
+        QCOMPARE(g_logind->actions(), QStringList());
+    }
+    void failedEndActionAfterTheCommandIsReported() {
+        g_logind->refuse();
+        QCOMPARE(runCli({ "--end", "suspend", "--warn", "0", "--", "true" }), 1);
+        QCOMPARE(g_logind->actions(), QStringList{ QStringLiteral("suspend") });
+    }
+
+    // Paused on battery: the session still ends when its time or target does.
+    void pausedSessionEndsWithItsTime() {
+        QVERIFY(fakes().registerService(QLatin1String(kUPower)));
+        QCOMPARE(runCli({ "--battery-resume", "--for", "2", "--end", "suspend" }), 0);
+        QCOMPARE(g_logind->actions(), QStringList());       // too late: not executed
+    }
+    void pausedSessionEndsWithItsProcess() {
+        QVERIFY(fakes().registerService(QLatin1String(kUPower)));
+        QProcess job;
+        job.start(QStringLiteral("sleep"), { QStringLiteral("1") });
+        QVERIFY(job.waitForStarted());
+        const QByteArray pid = QByteArray::number(job.processId());
+        QTimer::singleShot(1500, &job, [&job]{ job.waitForFinished(); });
+        QCOMPARE(runCli({ "--battery-resume", "--end", "suspend", "--warn", "0", "--pid", pid }), 0);
+        QCOMPARE(g_logind->actions(), QStringList{ QStringLiteral("suspend") });
     }
 };
 

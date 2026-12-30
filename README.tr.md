@@ -91,6 +91,7 @@ uykusuz run --for 90m --screen       # ekran da açık kalsın
 uykusuz run --for 1h --end suspend   # sonra uyut
 uykusuz run --name rsync             # rsync bitene kadar
 uykusuz run -- ./yedekle.sh          # bu komut çalıştığı sürece
+uykusuz run --end poweroff -- ./yedekle.sh   # sonra bilgisayarı kapat
 uykusuz status                       # şu an uykuyu ne engelliyor
 uykusuz toggle                       # açık uygulamayı başlat/durdur; kısayola bağla
 ```
@@ -116,7 +117,7 @@ yazdığı bütün dosyaları listeler.
 - **Bir şey bozuksa:** [hata bildir](https://github.com/yfthcn/uykusuz/issues/new/choose).
 - **Fikir ve sorular:** [Discussions](https://github.com/yfthcn/uykusuz/discussions).
 - **Güvenlik açıkları:** gizli olarak bildir, bkz. [SECURITY.md](SECURITY.md).
-- **Derleme, test, çeviri:** [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) (İngilizce).
+- **Derleme, test, çeviri:** [CONTRIBUTING.md](CONTRIBUTING.md) (İngilizce).
 
 ## Lisans
 

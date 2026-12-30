@@ -960,6 +960,73 @@ private slots:
         ctl.stop();
     }
 
+    // The watched work is over: warning, countdown, then the action.
+    void finishCountsDownThenActs() {
+        auto *fb = new FakeBackend;
+        InhibitorController ctl{ std::unique_ptr<InhibitBackend>(fb) };
+        QSignalSpy warned(&ctl, &InhibitorController::endActionWarning);
+        ctl.setEndWarning(1);
+        ctl.start(false, 0, InhibitorController::EndAction::Suspend);
+        ctl.finish(InhibitorController::EndAction::Suspend);
+        QVERIFY(ctl.isActive() && ctl.isTimed() && ctl.isFinishing());
+        QCOMPARE(fb->acquireCount, 1);          // the inhibitor is kept, not retaken
+        QCOMPARE(fb->suspendCount, 0);
+        QTRY_COMPARE(warned.count(), 1);
+        QTRY_COMPARE_WITH_TIMEOUT(fb->suspendCount, 1, 3000);
+        QVERIFY(!ctl.isActive() && !ctl.isFinishing());
+    }
+    void finishCountdownCanBeStopped() {
+        auto *fb = new FakeBackend;
+        InhibitorController ctl{ std::unique_ptr<InhibitBackend>(fb) };
+        ctl.setEndWarning(1);
+        ctl.start(false, 0, InhibitorController::EndAction::PowerOff);
+        ctl.finish(InhibitorController::EndAction::PowerOff);
+        ctl.stop();
+        QTest::qWait(1300);
+        QCOMPARE(fb->powerOffCount, 0);
+    }
+    // Released earlier (battery, time limit): the countdown takes it again.
+    void finishAfterReleaseStillActs() {
+        auto *fb = new FakeBackend;
+        InhibitorController ctl{ std::unique_ptr<InhibitBackend>(fb) };
+        ctl.setEndWarning(1);
+        ctl.finish(InhibitorController::EndAction::PowerOff);
+        QVERIFY(ctl.isActive());
+        QTRY_COMPARE_WITH_TIMEOUT(fb->powerOffCount, 1, 3000);
+    }
+    void finishWithoutInhibitorReportsFailure() {
+        auto *fb = new FakeBackend;
+        fb->acquireShouldFail = true;
+        InhibitorController ctl{ std::unique_ptr<InhibitBackend>(fb) };
+        QSignalSpy done(&ctl, &InhibitorController::endActionPerformed);
+        ctl.setEndWarning(1);
+        ctl.finish(InhibitorController::EndAction::PowerOff);
+        QCOMPARE(done.count(), 1);
+        QCOMPARE(done.at(0).at(1).toBool(), false);
+        QCOMPARE(fb->powerOffCount, 0);
+    }
+    // The time limit is nearer than the warning time: it is not moved back.
+    void finishDoesNotExtendTheTimer() {
+        auto *fb = new FakeBackend;
+        InhibitorController ctl{ std::unique_ptr<InhibitBackend>(fb) };
+        ctl.setEndWarning(60);
+        ctl.start(false, 10, InhibitorController::EndAction::Suspend);
+        ctl.finish(InhibitorController::EndAction::Suspend);
+        QVERIFY(ctl.remainingSecs() <= 10);
+    }
+    // The timer was only going to release: the action still gets its countdown.
+    void finishNearAPlainTimerStillActs() {
+        auto *fb = new FakeBackend;
+        InhibitorController ctl{ std::unique_ptr<InhibitBackend>(fb) };
+        QSignalSpy warned(&ctl, &InhibitorController::endActionWarning);
+        ctl.setEndWarning(2);
+        ctl.start(false, 1, InhibitorController::EndAction::Release);
+        ctl.finish(InhibitorController::EndAction::PowerOff);
+        QTRY_COMPARE(warned.count(), 1);
+        QTest::qWait(1300);
+        QCOMPARE(fb->powerOffCount, 0);         // the full warning time
+        QTRY_COMPARE_WITH_TIMEOUT(fb->powerOffCount, 1, 3000);
+    }
     void noWarningForPlainRelease() {
         auto backend = std::make_unique<FakeBackend>();
         InhibitorController ctl(std::move(backend));
@@ -1385,6 +1452,33 @@ private slots:
         QVERIFY(!ctl.isActive());
         QVERIFY(!g.paused());
         QCOMPARE(fake->powerOffCount, 0);
+    }
+    // Still on battery: the session must not wait for AC to end.
+    void pausedSessionEndsOnBattery() {
+        InhibitorController ctl{ std::make_unique<FakeBackend>() };
+        BatteryGuard guard(&ctl);
+        guard.setPollMs(20);
+        QSignalSpy spy(&guard, &BatteryGuard::resumeFinished);
+        ctl.start(false, 1, InhibitorController::EndAction::Release);
+        QCOMPARE(guard.evaluate(true, 50, { .release = true, .thresholdPct = 0, .resume = true }),
+                 BatteryGuard::Verdict::Paused);
+        QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 3000);
+        QCOMPARE(spy.at(0).at(0).value<BatteryGuard::ResumeResult>(),
+                 BatteryGuard::ResumeResult::Expired);
+        QVERIFY(!guard.paused());
+        QTest::qWait(100);
+        QCOMPARE(spy.count(), 1);
+    }
+    // Unplugged during the countdown: the end action is not dropped.
+    void countdownIgnoresTheBattery() {
+        InhibitorController ctl{ std::make_unique<FakeBackend>() };
+        BatteryGuard guard(&ctl);
+        ctl.setEndWarning(60);
+        ctl.start(false, 0, InhibitorController::EndAction::PowerOff);
+        ctl.finish(InhibitorController::EndAction::PowerOff);
+        QCOMPARE(guard.evaluate(true, 50, { .release = true, .thresholdPct = 0, .resume = false }),
+                 BatteryGuard::Verdict::None);
+        QVERIFY(ctl.isActive());
     }
     void cancelPendingPreventsResume() {
         InhibitorController ctl(std::make_unique<FakeBackend>());

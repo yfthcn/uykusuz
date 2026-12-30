@@ -56,6 +56,13 @@ public:
                Clock clock = Clock::Monotonic);
     void stop();  // elle bırak
 
+    // The work this session waited for is over: runs the action after the
+    // warning time (a countdown that cancelEndAction or stop ends), or at once
+    // when that is 0. Also works after the session was released or paused.
+    void finish(EndAction action);
+    // In that countdown: a power change must not drop the action.
+    bool isFinishing() const { return m_finishing; }
+
     // Yıkıcı süre sonu eylemi (uyku/hazırda/kapat) için son uyarı.
     // secsBefore > 0 ise eylemden o kadar önce endActionWarning yayınlanır;
     // 0 = uyarı yok. start()'tan ÖNCE ayarlanır.
@@ -96,6 +103,8 @@ signals:
 
 private:
     void initTimers();
+    void arm(qint64 durationSecs, Clock clock);
+    void perform(EndAction action);
     void armDeadline();
     void armWarn();
     void onDeadlineTick();
@@ -107,6 +116,7 @@ private:
     std::unique_ptr<InhibitBackend> m_backend;
     bool m_active = false;
     bool m_timed = false;
+    bool m_finishing = false;
     bool m_screenRequested = false;
     bool m_uiTicks = false;            // dinleyen (görünür pencere) yoksa uyanma yok
     EndAction m_endAction = EndAction::Release;

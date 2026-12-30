@@ -6,7 +6,7 @@
 name = "uykusuz"
 display-name = "Uykusuz"
 vendor = "kaktusdev"
-version = "2.3.0"
+version = "2.3.1"
 description = "Keeps a Linux PC awake indefinitely, for a while, until a set time or while a process runs, from a tray app or the command line."
 description-tr = "Linux bilgisayarı süresiz, bir süre, belirli bir saate kadar ya da bir süreç çalıştıkça uyanık tutar; tepsi uygulamasından ya da komut satırından."
 kind = "gui"

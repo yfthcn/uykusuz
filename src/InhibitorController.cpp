@@ -198,6 +198,23 @@ void InhibitorController::armDeadline()
     m_deadlineTimer->start(static_cast<int>(slice));   // slice <= 1 saat, taşmaz
 }
 
+void InhibitorController::arm(qint64 durationSecs, Clock clock)
+{
+    m_timed = true;
+    m_clock = clock;
+    if (m_clock == Clock::Wall) {
+        m_deadline = QDateTime::currentDateTime().addSecs(durationSecs);
+    } else {
+        m_elapsed.start();
+        m_durationMs = durationSecs * 1000;
+    }
+    armDeadline();
+    m_warnFired = false;
+    armWarn();
+    if (m_uiTicks)
+        m_ticker->start();
+}
+
 void InhibitorController::start(bool screenLock, qint64 durationSecs,
                                  EndAction endAction, Clock clock)
 {
@@ -215,23 +232,10 @@ void InhibitorController::start(bool screenLock, qint64 durationSecs,
 
     m_endAction = endAction;
     m_screenRequested = screenLock;
-    m_timed = durationSecs > 0;
     m_active = true;
-
     m_clock = clock;
-    if (m_timed) {
-        if (m_clock == Clock::Wall) {
-            m_deadline = QDateTime::currentDateTime().addSecs(durationSecs);
-        } else {
-            m_elapsed.start();
-            m_durationMs = durationSecs * 1000;
-        }
-        armDeadline();
-        m_warnFired = false;
-        armWarn();
-        if (m_uiTicks)
-            m_ticker->start();
-    }
+    if (durationSecs > 0)
+        arm(durationSecs, clock);
     if (m_watchMode != WatchMode::None)
         m_watchTimer->start();
 
@@ -254,6 +258,7 @@ void InhibitorController::releaseAndDeactivate()
     m_backend->release();
     m_active = false;
     m_timed = false;
+    m_finishing = false;
 }
 
 void InhibitorController::stop()
@@ -265,10 +270,37 @@ void InhibitorController::stop()
     emit remainingChanged(0, false);
 }
 
+void InhibitorController::finish(EndAction action)
+{
+    if (action == EndAction::Release) {
+        stop();
+        return;
+    }
+    m_watchTimer->stop();
+    m_watchMode = WatchMode::None;
+    if (m_warnSecs <= 0) {
+        stop();                        // our own inhibitor would block the action
+        perform(action);
+        return;
+    }
+    if (!m_active) {
+        start(m_screenRequested, m_warnSecs, action);
+        if (!m_active) {
+            emit endActionPerformed(action, false);
+            return;
+        }
+    } else if (!m_timed || m_endAction != action || remainingMs() > m_warnSecs * 1000) {
+        m_endAction = action;
+        arm(m_warnSecs, Clock::Monotonic);
+        emit remainingChanged(m_warnSecs, true);
+    }                                  // else: the timer runs the action even sooner
+    m_finishing = true;
+}
+
 void InhibitorController::onWatchTick()
 {
     if (!watchTargetAlive())
-        stop();
+        finish(m_endAction);
 }
 
 void InhibitorController::onTick()
@@ -297,7 +329,11 @@ void InhibitorController::onDeadlineTick()
     releaseAndDeactivate();
     emit activeChanged(false);
     emit remainingChanged(0, false);
+    perform(action);
+}
 
+void InhibitorController::perform(EndAction action)
+{
     bool ok = true;
     switch (action) {
     case EndAction::Suspend:   ok = m_backend->suspend(); break;

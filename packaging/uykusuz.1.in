@@ -79,7 +79,8 @@ caches are refreshed when their tools are present.
 .B uninstall
 Stop a running GUI (bounded wait of 3 seconds), remove every file listed by
 .BR paths ,
-ask whether to delete the settings as well (Enter means yes), then check
+ask whether to delete the settings as well (Enter means yes; without an answer,
+as in a script, they are kept), then check
 again and report anything left. Folders are removed only when empty, and
 files that are not uykusuz's are never touched. Exits non\-zero if anything
 remains. The same is available in the GUI under Settings \(-> Uninstall.
@@ -127,20 +128,29 @@ Stay awake while a process with this name (comm or executable basename) runs.
 Also inhibit screen dimming and locking.
 .TP
 .BR \-e ", " \-\-end " \fIACTION\fR"
-When the timer expires: \fBsuspend\fR, \fBhibernate\fR or \fBpoweroff\fR.
+At the end of the session: \fBsuspend\fR, \fBhibernate\fR or \fBpoweroff\fR.
+The session ends when the timer expires or the watched process exits,
+whichever comes first. With a wrapped \fICOMMAND\fR the action always waits for
+the command, even when the timer expired earlier, and runs whatever its exit
+code is; it is skipped when you interrupt the command. Without any of these it
+has no effect.
 .TP
 .BR \-\-warn " \fIMINUTES\fR"
 Print a warning \fIMINUTES\fR minutes before a destructive end action
-(default 2, 0 disables). In the GUI this shows a cancellable notification.
+(default 2, 0 disables). When a process or command ends, the action follows this
+many minutes later; Ctrl+C cancels it. In the GUI this shows a cancellable
+notification.
 .TP
 .B \-\-battery\-stop
-Release the inhibitor when the machine switches to battery. Best\-effort:
+Release the inhibitor when the machine switches to battery. The session ends
+there without its end action, unless a wrapped command is running. Best\-effort:
 without UPower a warning is printed and the option has no effect.
 .TP
 .B \-\-battery\-resume
 Pause on battery and resume automatically when AC returns (debounced 5 s).
 The deadline stays fixed in wall\-clock time; if it passes while paused, the
-session ends \fBwithout\fR executing the end action. Best\-effort without
+session ends \fBwithout\fR executing the end action (a wrapped command still gets
+it when it ends). Best\-effort without
 UPower, like
 .BR \-\-battery\-stop .
 .TP
@@ -208,7 +218,7 @@ GUI window (or IPC off, see FILES) for
 .B 2
 Usage error: unknown command or option, missing option value, invalid
 duration/time/action, \fB\-\-for\fR together with \fB\-\-until\fR, unexpected positional argument, watched PID/name not
-running.
+running, or more than one of \fB\-\-pid\fR, \fB\-\-name\fR and a command.
 .TP
 .B 127
 The wrapped command could not be started.
