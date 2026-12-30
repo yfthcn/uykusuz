@@ -95,6 +95,7 @@ uykusuz run --for 90m --screen       # keep the screen on too
 uykusuz run --for 1h --end suspend   # then suspend
 uykusuz run --name rsync             # until rsync finishes
 uykusuz run -- ./backup.sh           # while this command runs
+uykusuz run --end poweroff -- ./backup.sh   # then power off
 uykusuz status                       # what blocks sleep right now
 uykusuz toggle                       # start or stop the open app; bind it to a key
 ```
@@ -122,7 +123,7 @@ app writes.
 - **Something is broken:** [report a bug](https://github.com/yfthcn/uykusuz/issues/new/choose).
 - **Ideas and questions:** [Discussions](https://github.com/yfthcn/uykusuz/discussions).
 - **Security problems:** report them privately, see [SECURITY.md](SECURITY.md).
-- **Building, testing, translating:** [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+- **Building, testing, translating:** [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 

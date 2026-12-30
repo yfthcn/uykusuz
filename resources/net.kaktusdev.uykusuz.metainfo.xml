@@ -33,6 +33,11 @@
     <category>Utility</category>
   </categories>
   <releases>
+    <release version="2.3.1" date="2026-12-30">
+      <description><p>The end action also runs when the wrapped command or the
+      watched process ends, and never while the command is still running. Fixes
+      sessions paused on battery that did not end.</p></description>
+    </release>
     <release version="2.3.0" date="2026-12-30">
       <description><p>First release under the GNU GPL. A single-file x86_64
       AppImage with Qt 6.12.1 and its published security patches; needs glibc

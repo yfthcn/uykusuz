@@ -246,7 +246,8 @@ static int runInstall()
     return 0;
 }
 
-// Enter (or end of input) means yes, as the question shows: [Y/n].
+// Enter means yes, as the question shows: [Y/n]. No answer at all (end of
+// input: a script, a closed terminal) keeps the settings.
 static bool askDeleteData()
 {
     const QStringList dirs = Uninstaller::existingDataDirs();
@@ -258,8 +259,10 @@ static bool askDeleteData()
                      .toUtf8().constData());
     fflush(stdout);
     char buf[64] = {};
-    if (!fgets(buf, sizeof buf, stdin))
-        return true;
+    if (!fgets(buf, sizeof buf, stdin)) {
+        printf("\n");
+        return false;
+    }
     const QString a = QString::fromLocal8Bit(buf).trimmed().toLower();
     // n/no, h/hayır, n/nem
     return !(a.startsWith(QLatin1Char('n')) || a.startsWith(QLatin1Char('h')));
@@ -520,6 +523,12 @@ static int runCli(int argc, char **argv)
 
     const QStringList cmdArgs = parts.after;   // sarılacak komut
 
+    // One thing to wait for: the others would be silently ignored.
+    if (int(p.isSet(pidOpt)) + int(p.isSet(nameOpt)) + int(!cmdArgs.isEmpty()) > 1) {
+        fprintf(stderr, "%s\n", T("cli_wait_conflict").toUtf8().constData());
+        return 2;
+    }
+
     // pid modunda süreci baştan doğrula (gereksiz acquire olmasın)
     if (cmdArgs.isEmpty() && p.isSet(pidOpt)) {
         if (ProcUtil::pidStartTime(p.value(pidOpt).toLongLong()) <= 0) {
@@ -576,6 +585,15 @@ static int runCli(int argc, char **argv)
                     .toUtf8().constData());
     });
 
+    // The command or the watched process is over.
+    const auto finish = [&s, &ctl](InhibitorController::EndAction a) {
+        if (s.guard)
+            s.guard->cancelPending();
+        ctl.finish(a);
+        if (!ctl.isActive())
+            s.quitUnlessChild();
+    };
+
     // Sarılan komut sürerken sinyal uygulamayı KAPATMAZ: kapatmak QProcess
     // yıkımıyla komutu öldürür ve 0 döndürürdü. Kaynağa göre:
     //  - Bir süreç gönderdi (kill/sigqueue: yalnız bize geldi) → komuta
@@ -626,16 +644,20 @@ static int runCli(int argc, char **argv)
                 reportVerdict(s.guard->evaluate(true, batt->percentage(), battPolicy));
         });
         QObject::connect(s.guard, &BatteryGuard::resumeFinished, &app,
-                         [&s](BatteryGuard::ResumeResult r){
+                         [&s, finish, ea](BatteryGuard::ResumeResult r){
             switch (r) {
             case BatteryGuard::ResumeResult::Resumed:
                 fprintf(stderr, "%s\n", T("cli_battery_resumed").toUtf8().constData());
                 return;
             case BatteryGuard::ResumeResult::Expired:
                 // Yıkıcı eylem ARTIK çalıştırılmaz (gecikmiş kapatma, kapatma değildir).
-                fprintf(stderr, "%s\n", T("notify_battery_expired").toUtf8().constData());
+                // A running command still has its end action ahead.
+                if (!s.childRunning() || ea == InhibitorController::EndAction::Release)
+                    fprintf(stderr, "%s\n", T("notify_battery_expired").toUtf8().constData());
                 break;
             case BatteryGuard::ResumeResult::TargetGone:
+                finish(ea);
+                return;
             case BatteryGuard::ResumeResult::Failed:
                 break;
             }
@@ -663,7 +685,9 @@ static int runCli(int argc, char **argv)
     // "--until" duvar saatidir (Wall: 08:30 her koşulda 08:30).
     const auto clockKind = p.isSet(untilOpt) ? InhibitorController::Clock::Wall
                                              : InhibitorController::Clock::Monotonic;
-    ctl.start(p.isSet(screenOpt), *dur, ea, clockKind);
+    // With a command the timer only releases: the action waits for the command.
+    ctl.start(p.isSet(screenOpt), *dur,
+              cmdArgs.isEmpty() ? ea : InhibitorController::EndAction::Release, clockKind);
     if (!ctl.isActive()) {
         fprintf(stderr, "%s\n", T("cli_inhibit_failed").toUtf8().constData());
         return 1;
@@ -673,20 +697,12 @@ static int runCli(int argc, char **argv)
         s.child = new QProcess(&app);
         s.child->setProcessChannelMode(QProcess::ForwardedChannels);
         QObject::connect(s.child, &QProcess::finished, &app,
-                         [&s, &ctl](int code, QProcess::ExitStatus status){
+                         [&s, finish, ea](int code, QProcess::ExitStatus status){
             // Sinyalle ölen komutun Qt'deki "kodu" sinyal numarasıdır (SIGINT=2,
             // belgelenmiş "kullanım hatası" ile çakışır). Kabuk kuralı: 128+n.
             s.childRc = status == QProcess::CrashExit ? 128 + code : code;
-            // Pil duraklaması sırasında bittiyse ctl zaten pasif: stop()
-            // hiçbir sinyal yaymaz ve activeChanged→quit hattı çalışmaz;
-            // bekleyen devam işini iptal edip kendimiz çıkarız.
-            if (ctl.isActive()) {
-                ctl.stop();
-            } else {
-                if (s.guard)
-                    s.guard->cancelPending();
-                s.app->quit();
-            }
+            // Interrupted by the user: no end action.
+            finish(s.caughtSignal != 0 ? InhibitorController::EndAction::Release : ea);
         });
         printf("%s\n", T("cli_wrap_running")
                    .arg(TextSanitize::forTerminal(cmdArgs.join(' ')), ctl.backendName()).toUtf8().constData());

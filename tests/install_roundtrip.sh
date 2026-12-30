@@ -121,6 +121,13 @@ printf 'n\n' | "$BIN" --lang en uninstall > "$WORK/ask-n.log" 2>&1
 check "answer n: exit code" 0 $?
 [ -f "$CONFIG" ] && [ -f "$STATE" ] && k=kept || k=deleted
 check "answer n keeps settings" kept "$k"
+"$BIN" install > /dev/null 2>&1
+mkdir -p "$XDG_CONFIG_HOME/kaktusdev/uykusuz"
+echo 'lang = "en"' > "$XDG_CONFIG_HOME/kaktusdev/uykusuz/config.toml"
+"$BIN" --lang en uninstall < /dev/null > "$WORK/ask-eof.log" 2>&1
+check "no answer: exit code" 0 $?
+[ -f "$XDG_CONFIG_HOME/kaktusdev/uykusuz/config.toml" ] && k=kept || k=gone
+check "no answer keeps settings" kept "$k"
 printf '\n' | "$BIN" --lang en uninstall > "$WORK/ask-enter.log" 2>&1
 check "answer Enter: exit code" 0 $?
 check "answer Enter deletes settings" "" "$(traces)"

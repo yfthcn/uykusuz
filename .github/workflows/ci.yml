@@ -20,7 +20,7 @@ jobs:
           sudo apt-get install -y cmake qt6-base-dev qt6-svg-dev
       - name: Build
         run: |
-          cmake -B build -S . -DCMAKE_BUILD_TYPE=Release
+          cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
           cmake --build build -j"$(nproc)"
       - name: Test
         env:

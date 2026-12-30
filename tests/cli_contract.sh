@@ -38,6 +38,10 @@ check() {   # check <ad> <beklenen> <gerçek>
 "$BIN" run --for 0 >/dev/null 2>&1;            check "--for 0" 2 $?
 # The duration and the clock would come from different options.
 "$BIN" run --for 2h --until 08:30 >/dev/null 2>&1; check "--for ile --until birlikte" 2 $?
+# Two things to wait for: one of them would be silently ignored.
+timeout 5 "$BIN" run --pid $$ --name sh >/dev/null 2>&1; check "--pid ile --name birlikte" 2 $?
+timeout 5 "$BIN" run --pid $$ -- true >/dev/null 2>&1;   check "--pid ile komut birlikte" 2 $?
+timeout 5 "$BIN" run --name sh -- true >/dev/null 2>&1;  check "--name ile komut birlikte" 2 $?
 "$BIN" stauts >/dev/null 2>&1;                 check "bilinmeyen komut" 2 $?
 "$BIN" run extra >/dev/null 2>&1;              check "run sonrası pozisyonel" 2 $?
 # REGRESYON: "uninstall dry-run" (-- unutulmuş) gerçek kaldırma yapıyordu.

@@ -42,6 +42,8 @@ public:
 
     // AC titremesine karşı süzgeç (varsayılan 5 sn). Testler kısaltır.
     void setDebounceMs(int ms);
+    // How often a paused session is checked for its end (default 5 s).
+    void setPollMs(int ms);
 
     // Güç kaynağı değişti. AC geldiyse epizot kilidi açılır ve bekleyen
     // devam varsa süzgeç kurulur; pile dönüldüyse süzgeç iptal edilir.
@@ -63,12 +65,15 @@ public:
     qint64 pausedRemainingSecs() const;
 
 signals:
-    // Süzgeç sonrası devam denemesinin sonucu. Bekleyen devam yokken ya da
+    // Süzgeç sonrası devam denemesinin sonucu; Expired and TargetGone also
+    // come while still on battery. Bekleyen devam yokken ya da
     // bu arada elle yeni oturum başlatılmışsa yayınlanmaz.
     void resumeFinished(BatteryGuard::ResumeResult result);
 
 private:
     void onDebounce();
+    // The paused session is over (time up, target gone): ends it and says so.
+    bool endIfOver();
 
     struct Snapshot {
         bool screen = false;
@@ -82,6 +87,7 @@ private:
 
     InhibitorController *m_ctl = nullptr;
     QTimer *m_debounce = nullptr;
+    QTimer *m_poll = nullptr;          // runs only while paused
     bool m_pending = false;
     bool m_episodeHandled = false;
     bool m_lastOnBattery = false;

@@ -25,7 +25,7 @@ body:
     attributes:
       label: "Uykusuz sürümü"
       description: "Hakkında sekmesi ya da `uykusuz --version`"
-      placeholder: "2.3.0"
+      placeholder: "2.3.1"
     validations:
       required: true
   - type: input
